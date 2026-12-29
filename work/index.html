@@ -40,11 +40,36 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 @media(max-width:1050px){#weekGrid{display:none}#weekMobile{display:grid;gap:8px;margin-top:10px}.wkDay{padding:8px;border:1px solid var(--line);border-radius:13px}.wkHead{background:transparent;padding:0}.wkHead button,.wkItem button{font-size:14px}.wkDay small{color:var(--muted)}.wkItem{padding:9px;gap:10px}.wkItem .check{width:18px;height:18px}}
 @media(max-width:800px){.nav{display:grid;grid-template-columns:repeat(4,1fr)}.nav button{padding:10px 2px}}
 @media(max-width:390px){.nav{grid-template-columns:1fr 1fr}}
+#profileName{padding:1px 0;text-align:left;color:var(--red);font-weight:650;overflow-wrap:anywhere}
+#profileName:after{content:" ✎";font-size:14px}
+.brand>div:last-child{min-width:0}
+#leftOver{background:#fff7ed;border:1px solid #efd6b6;border-radius:15px;margin-bottom:12px;padding:12px 15px}
+#leftOver summary{color:#80350d;font-weight:700;cursor:pointer}
+.unclosed{display:flex;align-items:center;gap:8px;margin-top:8px}
+.leftName{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere}
+.leftName small{display:block;color:var(--muted)}
+.wkItem,.cal-event,.cal-event.done{color:var(--fg);background:var(--accent);border:0}
+.wkItem small,.cal-event.done button{color:inherit}
+.wkItem.finished button{color:inherit;text-decoration:line-through}
+.wkItem .check,.cal-event .check{accent-color:#29313d}
+#columns{display:grid;grid-template-columns:repeat(7,minmax(115px,1fr));gap:5px;overflow-x:auto;margin-top:12px;padding-bottom:8px;scroll-snap-type:x proximity}
+.stackDay{background:#f1f5f8;border-radius:12px;padding:4px;scroll-snap-align:start}
+.stackDay.now{box-shadow:inset 0 0 0 2px var(--red)}
+.stackDay.now .wkHead{background:var(--red);color:white}
+.stackDay.now .wkHead button{color:inherit}
+.stackDay .wkHead{border-radius:8px;padding:0 4px}
+.stackDay .tally{font-size:11px;padding:4px;color:#51616d}
+.stackDay .wkItem{margin:3px 0;padding:4px;gap:4px;align-items:start}
+.stackDay .wkItem button{font-size:12px;line-height:1.28}
+.stackDay .wkItem small{display:none}
+.stackDay .check{height:15px;width:15px;margin:0}
+#density[aria-pressed=true]{background:#393f4b;color:white}
+@media(max-width:800px){#columns{grid-template-columns:repeat(7,minmax(126px,42%))}.stackDay .wkItem{padding:7px 4px}.stackDay .check{width:17px;height:17px}}
 </style></head>
 <body>
 <div class="shell">
 <aside class="sidebar">
- <div class="brand"><div class="mark">LIFE<br>OS</div><div><b>LIFE OS</b><small>WORK</small></div></div>
+ <div class="brand"><div class="mark">LIFE<br>OS</div><div><b>LIFE OS</b><button id="profileName" title="Изменить имя" onclick="editName()">WORK</button></div></div>
  <nav class="nav" aria-label="Режим просмотра"><button id="navMonth" onclick="setView('month')">▦ Месяц</button><button id="navWeek" onclick="setView('week')">Неделя</button><button id="navDay"  onclick="setView('day')">◷ День</button><button id="navAll" onclick="setView('all')">☷ Карта дел</button></nav>
  <details id="filterDetails" class="filters-details" open><summary>Календари <span id="filterCount" class="filter-summary muted"></span></summary><div class="cal-controls"><button class="btn small" onclick="toggleAll(true)">Все</button><button class="btn small" onclick="toggleAll(false)">Скрыть</button></div><div id="filters"></div><button class="btn small" onclick="openClient()">＋ Календарь</button></details>
  <div class="tools"><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
@@ -54,13 +79,14 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <header class="header"><div><div class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1>Все клиенты. Один календарь.</h1><p class="muted" id="dateCaption"></p></div><div class="header-actions"><button class="btn" onclick="openReport()">Отчёт</button><button class="btn primary" onclick="openTask()">＋ Задача</button></div></header>
  <div id="demoBanner" class="empty-banner" hidden><span>Демо-данные. Клиенты и задания вымышлены.</span><button class="btn small" onclick="clearDemo()">Начать с нуля</button><button class="plain" onclick="keepDemo()">Оставить пример</button></div>
  <div class="stats"><article class="card hero metric"><h2>Фокус дня</h2><div class="big" id="doneCount"></div><div class="muted" id="focusLabel"></div></article><article class="card metric"><h2>Нагрузка дня</h2><div class="big" id="duration"></div><div class="muted">Запланировано · ориентир 8 часов</div><div class="progress"><i id="progressBar"></i></div></article><article class="card metric"><div class="row spread"><h2>Ближайшие сроки</h2><button class="plain" onclick="setView('all')">Все ↗</button></div><div id="deadlines"></div></article></div>
- <section class="card month-card" id="monthPanel"><div class="card-head"><div class="row"><button class="btn small" aria-label="Предыдущий месяц" onclick="moveMonth(-1)">‹</button><h2 class="month-title" id="monthTitle"></h2><button class="btn small" aria-label="Следующий месяц" onclick="moveMonth(1)">›</button></div><div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><input type="month" id="monthPicker" aria-label="Выбрать месяц" onchange="pickMonth(this.value)"></div></div><div class="cal-grid" id="calendarGrid"></div></section>
+ <details id="leftOver" hidden><summary id="leftCount"></summary><div id="leftItems"></div></details>
+<section class="card month-card" id="monthPanel"><div class="card-head"><div class="row"><button class="btn small" aria-label="Предыдущий месяц" onclick="moveMonth(-1)">‹</button><h2 class="month-title" id="monthTitle"></h2><button class="btn small" aria-label="Следующий месяц" onclick="moveMonth(1)">›</button></div><div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><input type="month" id="monthPicker" aria-label="Выбрать месяц" onchange="pickMonth(this.value)"></div></div><div class="cal-grid" id="calendarGrid"></div></section>
  <section id="weekPanel" class="card month-card" hidden>
 <div class="card-head"><div class="row"><button class="btn small" aria-label="Предыдущая неделя" onclick="moveDay(-7)">‹</button><h2 id="weekTitle"></h2><button class="btn small" aria-label="Следующая неделя" onclick="moveDay(7)">›</button></div>
-<div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><button class="btn small" id="weekSave" onclick="previewWeek()">Экспорт недели · ICS</button></div></div>
-<p class="muted" id="weekCount"></p><div id="weekGrid"></div><div id="weekMobile"></div></section>
+<div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><button class="btn small" id="density" onclick="switchWeek()">Компактно</button><button class="btn small" id="weekSave" onclick="previewWeek()">Экспорт недели · ICS</button></div></div>
+<p class="muted" id="weekCount"></p><div id="columns" hidden></div><div id="regular"><div id="weekGrid"></div><div id="weekMobile"></div></div></section>
 <section class="card agenda"  id="agendaPanel"><div class="card-head"><div><h2 id="agendaTitle"></h2><div class="muted" id="agendaSubtitle"></div></div><div class="row"><button class="btn small" aria-label="Предыдущий день" onclick="moveDay(-1)">‹</button><input type="date" id="dayPicker" aria-label="Выбрать день" onchange="selectDay(this.value)"><button class="btn small" aria-label="Следующий день" onclick="moveDay(1)">›</button><button class="btn small primary" onclick="openTask()">＋ Дело</button></div></div><div class="list-controls"><input type="search" id="search" placeholder="Задачи, клиенты, заметки и ссылки" oninput="renderAgenda()"><select id="status" aria-label="Статус" onchange="renderAgenda()"><option value="all">Все задачи</option><option value="open">Не выполнены</option><option value="done">Выполнены</option></select></div><div id="agendaList"></div></section>
- <footer class="footer"><span>LIFE OS Work / 0.5</span><span>Автосинхронизация с Google пока не подключена.</span></footer>
+ <footer class="footer"><span>LIFE OS Work / 0.6</span><span>Автосинхронизация с Google пока не подключена.</span></footer>
 </main></div>
 <dialog class="dialog" id="weekExport" aria-labelledby="weekLabel"><form method="dialog">
 <div class="dialog-head"><h2 id="weekLabel">Экспорт недели</h2><button class="close" aria-label="Закрыть">×</button></div>
@@ -69,6 +95,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <label class="row"><input class="check" type="checkbox" id="shareNames">Включить названия задач</label>
 <p class="notice">На компьютере откройте настройки Google Календаря → Импорт и экспорт. Выберите файл и проверьте календарь назначения. Это разовая копия. Повторный импорт может создать дубли.</p>
 <div class="dialog-actions"><button class="btn">Отмена</button><button class="btn primary" type="button" onclick="saveWeek()">Скачать .ics</button></div></form></dialog>
+<dialog class="dialog" id="profile" aria-labelledby="profileTitle"><form id="profileForm"><h2 id="profileTitle">Имя в планере</h2><label class="field">Как к тебе обращаться?<input id="displayName" maxlength="48" placeholder="Например, Катя"></label><p class="muted">Имя видно на этом устройстве и сохраняется в резервной копии. Оставь поле пустым, чтобы вернуть WORK. Это не пароль.</p><div class="dialog-actions"><button type="button" class="btn" onclick="$('profile').close()">Отмена</button><button class="btn primary">Сохранить</button></div></form></dialog>
 <dialog id="taskDialog"  class="dialog"><form id="taskForm"><div class="dialog-head"><h2 id="taskHeading">Новая задача</h2><button type="button" class="close" aria-label="Закрыть" onclick="$('taskDialog').close()">×</button></div><div id="scopeNote" class="notice" hidden></div>
  <label class="field">Название<input id="taskTitle" maxlength="160" placeholder="Например, согласовать макет" required></label>
  <label class="field">Описание<textarea id="description" rows="3" placeholder="Текст публикации, сценарий или задание"></textarea></label>
@@ -138,7 +165,7 @@ function readTask(id,orig){
 const $=id=>document.getElementById(id),KEY='life-os-work-demo-v1',MIN='1900-01-01',MAX='2100-12-31',DAYMS=86400000;
 const colors=['#910029','#286a89','#7a54a3','#267d68','#b56b22','#52617b','#c24b78'];
 const weekdays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=fmt(new Date());
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');let today=fmt(new Date());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const stamp=s=>Date.parse(s+'T00:00:00Z'),iso=n=>new Date(n).toISOString().slice(0,10),add=(s,n)=>iso(stamp(s)+n*DAYMS),diff=(a,b)=>Math.round((stamp(a)-stamp(b))/DAYMS);
@@ -195,7 +222,7 @@ function normalizeState(raw){
   }
   return {...detailsOf(t),id:t.id,title:clean(t.title,160),client:t.client,date:t.date,time:t.time||'',minutes:int(t.minutes,0,1440,30),deadline:t.deadline||'',done:!!t.done,moves:int(t.moves,0,999999,0),repeat,exceptions};
  });
- return {version:3,demo:raw.demo===true,clients,tasks};
+ return {version:3,displayName:clean(raw.displayName,48),compact:raw.compact===true,demo:raw.demo===true,clients,tasks};
 }
 // Generate repeat dates from the original start; invalid monthly/yearly dates are skipped.
 function originalDates(t,to){
@@ -259,7 +286,7 @@ function renderMonth(){
  $('calendarGrid').innerHTML=weekdays.map(x=>'<div class="week-label">'+x+'</div>').join('')+days.map(d=>{
   let xs=map.get(d)||[],out=d.slice(0,7)!==month.slice(0,7),show=xs.slice(0,3);
   return '<div class="daycell '+(out?'out ':'')+(d===day?'selected ':'')+(d===today?'today':'')+'" onclick="selectDay(\''+d+'\', window.innerWidth<=800)" title="'+esc(longDate(d))+'"><div class="daytop"><button class="daynum" aria-label="'+esc(longDate(d))+'">'+Number(d.slice(-2))+'</button><button class="day-add" aria-label="Добавить задачу" onclick="event.stopPropagation();openTask(\''+d+'\')">＋</button></div>'+
-  show.map(o=>'<div class="cal-event '+(o.done?'done':'')+'" style="--c:'+getClient(o.client).color+'" onclick="event.stopPropagation()"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><button title="'+esc((isDay(o)?'Весь день':o.time||'Без времени')+' '+o.title)+'" onclick="readTask(\''+o.id+'\',\''+o.original+'\')">'+marks(o)+esc((o.time?o.time+' ':'')+o.title)+'</button></div>').join('')+
+  show.map(o=>'<div class="cal-event '+(o.done?'done':'')+'" style="--accent:'+getClient(o.client).color+';--fg:'+ink(getClient(o.client).color)+'" onclick="event.stopPropagation()"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><button title="'+esc((isDay(o)?'Весь день':o.time||'Без времени')+' '+o.title)+'" onclick="readTask(\''+o.id+'\',\''+o.original+'\')">'+marks(o)+esc((o.time?o.time+' ':'')+o.title)+'</button></div>').join('')+
   '<div class="mobile-dots">'+xs.slice(0,3).map(o=>'<i style="--c:'+getClient(o.client).color+';opacity:'+(o.done?'.45':'1')+'"></i>').join('')+'</div>'+
   (xs.length>3?'<button class="cal-more" onclick="event.stopPropagation();selectDay(\''+d+'\',true)">+'+(xs.length-3)+' ещё</button>':'')+'</div>';
  }).join('');
@@ -288,19 +315,69 @@ function renderStats(){
  let upcoming=[...occurrencesBetween(state.tasks.filter(t=>!t.repeat),MIN,MAX),...occurrencesBetween(state.tasks.filter(t=>t.repeat),add(day,-30),add(day,90))].filter(o=>visible(o)&&!o.done&&o.deadline).sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,3);
  $('deadlines').innerHTML=upcoming.map(o=>'<div class="due-mini"><span class="dot" style="background:'+getClient(o.client).color+';flex:none;width:8px;height:8px"></span><span title="'+esc(o.title)+'">'+esc(o.title)+'</span><time>'+esc(shortDate(o.deadline))+'</time></div>').join('')||'<p class="muted" style="margin-top:12px">Нет открытых сроков</p>';
 }
+function ink(hex){
+ const v=hex.slice(1).match(/../g).map(s=>parseInt(s,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+ return .2126*v[0]+.7152*v[1]+.0722*v[2]>.179?'#000':'#fff'
+}
+function editName(){
+ $('displayName').value=state.displayName||'';
+ $('profile').showModal();$('displayName').focus()
+}
+$('profileForm').onsubmit=e=>{
+ e.preventDefault();state.displayName=clean($('displayName').value,48);
+ $('profile').close();update()
+}
+function switchWeek(){state.compact=!state.compact;update()}
+function compactWeek(dates,xs){
+ const parent=$('columns'),old=parent.scrollLeft;
+ parent.innerHTML=dates.map((d,i)=>{
+  const items=xs.filter(o=>o.date===d).sort((a,b)=>a.time.localeCompare(b.time));
+  const attr=validDate(d)?'':'disabled';
+  return '<section class="stackDay '+(d===day?'chosen ':'')+(d===today?'now':'')+'"><div class="wkHead"><button '+attr+' onclick="selectDay(\''+d+'\',true)">'+weekdays[i]+' '+Number(d.slice(-2))+'</button><button '+attr+' aria-label="Добавить на '+esc(longDate(d))+'" onclick="openTask(\''+d+'\')">＋</button></div><div class="tally">'+(items.length?items.filter(o=>o.done).length+' из '+items.length:'Свободно')+'</div>'+items.map(weekItem).join('')+'</section>'
+ }).join('');
+ const changed=parent.dataset.start!==dates[0];
+ parent.dataset.start=dates[0];
+ parent.scrollLeft=changed?Math.max(0,weekday(day)-1)*((parent.scrollWidth+5)/7):old
+}
+function yesterdayList(){
+ const y=add(today,-1),pending=occurrencesBetween(state.tasks,y,y).filter(o=>visible(o)&&!o.done);
+ $('leftOver').hidden=!pending.length||!(day===today||day===y||view==='week'&&weekStart(day)===weekStart(today));
+ $('leftCount').textContent='Осталось со вчера · '+pending.length;
+ $('leftItems').innerHTML=pending.map(o=>{
+  const args="'"+o.id+"','"+o.original+"'";
+  return '<div class="unclosed"><button class="leftName" onclick="readTask('+args+')"><b>'+esc(o.title)+'</b><small>'+esc(getClient(o.client).name)+(o.time?' · '+o.time:'')+'</small></button><button class="btn small" onclick="bring('+args+')">На сегодня</button></div>'
+ }).join('')
+}
+function bring(id,orig){
+ const t=getTask(id);if(!t)return;
+ const o=makeOccurrence(t,orig);if(!o||o.done||o.date!==add(today,-1))return;
+ const target=t.repeat?(t.exceptions[orig]??={}):t;
+ Object.assign(target,{date:today,moves:o.moves+1});
+ day=today;month=monthStart(day);update();
+ notify(storageOK?'Перенесено на сегодня. Крайний срок сохранён.':'Не удалось сохранить перенос. Скачайте копию данных.')
+}
+window.addEventListener('focus',()=>{
+ const now=fmt(new Date());if(today===now)return;
+ if(day===today){day=now;month=monthStart(day)}
+ today=now;render()
+})
+
 function weekData(){
  const start=weekStart(day),end=add(start,6);
  return {start,end,xs:occurrencesBetween(state.tasks,start,end).filter(visible)}
 }
 function weekItem(o){
  const c=getClient(o.client),args="'"+o.id+"','"+o.original+"'";
- return '<div class="wkItem '+(o.done?'finished':'')+'" style="--accent:'+c.color+'"><input class="check" type="checkbox" aria-label="Отметить '+esc(o.title)+'" '+(o.done?'checked':'')+' onchange="toggleDone('+args+')"><button onclick="readTask('+args+')">'+(o.time?'<strong>'+o.time+'</strong> ':'')+marks(o)+esc(o.title)+'<small>'+esc(c.name)+'</small></button></div>'
+ return '<div class="wkItem '+(o.done?'finished':'')+'" style="--accent:'+c.color+';--fg:'+ink(c.color)+'" title="'+esc(c.name+' · '+o.title)+'"><input class="check" type="checkbox" aria-label="Отметить '+esc(o.title)+'" '+(o.done?'checked':'')+' onchange="toggleDone('+args+')"><button onclick="readTask('+args+')">'+(o.time?'<strong>'+o.time+'</strong> ':'')+marks(o)+esc(o.title)+'<small>'+esc(c.name)+'</small></button></div>'
 }
 function renderWeek(){
  const {start,end,xs}=weekData(),dates=weekdays.map((_,i)=>add(start,i));
  $('weekTitle').textContent=shortDate(start)+(start.slice(0,4)!==end.slice(0,4)?' '+start.slice(0,4):'')+' — '+shortDate(end)+' '+end.slice(0,4);
  $('weekSave').disabled=!xs.length;
  $('weekCount').textContent='Выполнено '+xs.filter(o=>o.done).length+' из '+xs.length+' · '+minutesLabel(xs.reduce((n,o)=>n+o.minutes,0));
+ $('density').setAttribute('aria-pressed',String(!!state.compact));
+ $('regular').hidden=!!state.compact;$('columns').hidden=!state.compact;
+ if(state.compact){compactWeek(dates,xs);return}
  const groups=[...new Set(xs.filter(o=>o.time).map(o=>o.time.slice(0,2)))].sort();
  const rows=['',...groups];
  let html='<div class="wkCorner">Часы</div>';
@@ -355,6 +432,7 @@ function saveWeek(){
 }
 
 function render(){
+ $('profileName').textContent=state.displayName||'WORK';yesterdayList();
  $('weekPanel').hidden=view!=='week';if(view==='week')renderWeek();
  for(let [id,v] of [['navMonth','month'],['navWeek','week'],['navDay','day'],['navAll','all']]){$(id).classList.toggle('active',view===v);$(id).setAttribute('aria-current',view===v?'page':'false')}
  $('monthPanel').hidden=view!=='month';$('dateCaption').textContent=longDate(day);$('demoBanner').hidden=!state.demo;
