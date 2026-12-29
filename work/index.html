@@ -30,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 .wkHead button{padding:7px 3px;font-weight:700}
 .wkHead button:last-child{font-size:17px;color:var(--red)}
 .wkCell{background:white;padding:3px;min-height:54px}
-#weekPanel .chosen{background:#fff1f4}
+#weekPanel .chosen{outline:1px solid #d5d9df;outline-offset:-1px} #weekPanel .now{background:#fff1f4}
 .wkItem{display:flex;gap:5px;align-items:flex-start;background:#f1f5f8;border-left:3px solid var(--accent);border-radius:7px;margin:3px 0;padding:6px 4px}
 .wkItem .check{width:14px;height:14px;margin-top:2px}
 .wkItem button{padding:0;text-align:left;font-size:12px;overflow-wrap:anywhere;min-width:0;flex:1}
@@ -72,7 +72,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <div class="brand"><div class="mark">LIFE<br>OS</div><div><b>LIFE OS</b><button id="profileName" title="Изменить имя" onclick="editName()">WORK</button></div></div>
  <nav class="nav" aria-label="Режим просмотра"><button id="navMonth" onclick="setView('month')">▦ Месяц</button><button id="navWeek" onclick="setView('week')">Неделя</button><button id="navDay"  onclick="setView('day')">◷ День</button><button id="navAll" onclick="setView('all')">☷ Карта дел</button></nav>
  <details id="filterDetails" class="filters-details" open><summary>Календари <span id="filterCount" class="filter-summary muted"></span></summary><div class="cal-controls"><button class="btn small" onclick="toggleAll(true)">Все</button><button class="btn small" onclick="toggleAll(false)">Скрыть</button></div><div id="filters"></div><button class="btn small" onclick="openClient()">＋ Календарь</button></details>
- <div class="tools"><button class="btn small" onclick="openIcs()">↑ Импорт .ics</button><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
+ <div class="tools"><button class="btn small" onclick="openIcs()">↑ Импорт .ics</button><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="resetCalendars()">Очистить календари</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
  <div class="storage-note" id="storage">Данные хранятся на устройстве.</div>
 </aside>
 <main class="main">
@@ -396,13 +396,13 @@ function renderWeek(){
  const rows=['',...groups];
  let html='<div class="wkCorner">Часы</div>';
  dates.forEach((d,i)=>{
-  html+='<div class="wkHead '+(d===day?'chosen':'')+'"><button '+(validDate(d)?'':'disabled')+' onclick="selectDay(\''+d+'\',true)">'+weekdays[i]+' '+Number(d.slice(-2))+'</button><button aria-label="Добавить на '+esc(longDate(d))+'" '+(validDate(d)?'':'disabled')+' onclick="openTask(\''+d+'\')">＋</button></div>'
+  html+='<div class="wkHead '+(d===day?'chosen ':'')+(d===today?'now':'')+'"><button '+(validDate(d)?'':'disabled')+' onclick="selectDay(\''+d+'\',true)">'+weekdays[i]+' '+Number(d.slice(-2))+'</button><button aria-label="Добавить на '+esc(longDate(d))+'" '+(validDate(d)?'':'disabled')+' onclick="openTask(\''+d+'\')">＋</button></div>'
  });
  for(const h of rows){
   html+='<div class="wkHour">'+(h?h+':00':'Весь день')+'</div>';
   for(const d of dates){
    const list=xs.filter(o=>o.date===d&&o.time.slice(0,2)===h);
-   html+='<div class="wkCell '+(d===day?'chosen':'')+'">'+list.map(weekItem).join('')+'</div>'
+   html+='<div class="wkCell '+(d===day?'chosen ':'')+(d===today?'now':'')+'">'+list.map(weekItem).join('')+'</div>'
   }
  }
  $('weekGrid').innerHTML=html;
@@ -457,6 +457,17 @@ function renderClientOptions(id,selected,all=false){let el=$(id);el.innerHTML=(a
 function openClient(id=null){let c=getClient(id);clientEditing=c?.id||null;$('clientHeading').textContent=c?'Изменить календарь':'Новый календарь';$('clientName').value=c?.name||'';$('clientColor').value=c?.color||colors[state.clients.length%colors.length];$('clientDelete').hidden=!c;$('clientDialog').showModal();$('clientName').focus()}
 $('clientForm').onsubmit=e=>{e.preventDefault();let name=clean($('clientName').value,80),color=$('clientColor').value;if(!name)return;let c=getClient(clientEditing);if(c)Object.assign(c,{name,color});else state.clients.push({id:uid(),name,color,visible:true});$('clientDialog').close();update();notify('Календарь сохранён')};
 function deleteClient(){if(state.clients.length<=1){notify('Оставь хотя бы один календарь');return}if(state.tasks.some(t=>t.client===clientEditing||Object.values(t.exceptions).some(x=>x.client===clientEditing))){alert('В календаре есть задачи. Перенеси или удали их перед удалением календаря.');return}if(confirm('Удалить пустой календарь?')){state.clients=state.clients.filter(c=>c.id!==clientEditing);$('clientDialog').close();update()}}
+function resetCalendars(){
+ if(!confirm('Удалить все рабочие календари и задачи? Сначала будет сформирована резервная копия.'))return;
+ const previous=JSON.stringify(state);
+ try{
+  localStorage.setItem(KEY+'-before-reset',previous);
+  backup();
+  if(!confirm('Резервная копия сформирована. Убедись, что файл скачан. Очистить все календари и задачи?'))return;
+  const next={...state,tasks:[],clients:[{id:uid(),name:'Мой календарь',color:'#910029',visible:true}],demo:false};
+  localStorage.setItem(KEY,JSON.stringify(next));state=next;update();notify('Календари очищены');
+ }catch(e){notify('Очистка не выполнена: не удалось сохранить данные')}
+}
 function clearDemo(){if(confirm('Удалить демонстрационные задачи и очистить планер?')){state.tasks=[];state.clients=[{id:uid(),name:'Мой календарь',color:'#910029',visible:true}];state.demo=false;update();notify('Чистое рабочее пространство готово')}}
 function keepDemo(){state.demo=false;update()}
 function readWeekdays(){return weekdays.map((_,i)=>i).filter(i=>$('wd'+i).checked)}
