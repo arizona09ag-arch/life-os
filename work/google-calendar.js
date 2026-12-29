@@ -74,12 +74,14 @@ function googleTokenRequest(prompt) {
   });
 }
 
-async function googleCalendarApi(path) {
+async function googleCalendarApi(path, options = {}) {
   if (!lifeOsGoogleToken || Date.now() >= lifeOsGoogleTokenExpiresAt) {
     throw new Error('Сеанс Google истёк. Подключи аккаунт повторно.');
   }
   const response = await fetch('https://www.googleapis.com/calendar/v3' + path, {
-    headers: { Authorization: 'Bearer ' + lifeOsGoogleToken }
+    method: options.method || 'GET',
+    headers: { Authorization: 'Bearer ' + lifeOsGoogleToken, ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {})
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -102,11 +104,89 @@ async function connectGoogleCalendar() {
     await googleTokenRequest('consent');
     // Verify that the granted token can actually read the primary calendar's events.
     await googleCalendarApi('/calendars/primary/events?maxResults=1&singleEvents=true');
-    googleStatus('Google подключён. Доступ к событиям подтверждён; синхронизация ещё не включена.', true);
+    googleStatus('Google подключён. Можно запускать синхронизацию.', true);
     if (typeof notify === 'function') notify('Google Calendar подключён');
   } catch (error) {
     googleStatus('Не удалось подключить Google: ' + (error.message || 'неизвестная ошибка'));
     if (typeof notify === 'function') notify('Подключение Google не завершено');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+
+function googleEndDateTime(date, time, minutes) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const dt = new Date(y, m - 1, d, hh, mm + Math.max(15, Number(minutes) || 30), 0, 0);
+  const pad = n => String(n).padStart(2, '0');
+  return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) +
+    'T' + pad(dt.getHours()) + ':' + pad(dt.getMinutes()) + ':00';
+}
+
+async function syncGoogleCalendar() {
+  const button = document.getElementById('googleCalendarSync');
+  if (button) button.disabled = true;
+  googleStatus('Синхронизируем задачи с Google Calendar…', true);
+  try {
+    if (!lifeOsGoogleToken || Date.now() >= lifeOsGoogleTokenExpiresAt) {
+      await loadGoogleIdentityServices();
+      await googleTokenRequest('');
+    }
+    if (typeof state === 'undefined' || !Array.isArray(state.tasks)) {
+      throw new Error('Не удалось получить задачи LIFE OS.');
+    }
+    const tasks = state.tasks.filter(t => !t.repeat);
+    let created = 0, updated = 0, skipped = 0, conflicts = 0;
+    for (const task of tasks) {
+      if (!task || !task.title || !task.date) { skipped++; continue; }
+      const body = {
+        summary: task.title,
+        description: [task.description, task.notes, task.links].filter(Boolean).join('\n\n'),
+        extendedProperties: { private: { lifeOsTaskId: String(task.id) } }
+      };
+      if (!task.time) {
+        const [y, m, d] = task.date.split('-').map(Number);
+        const next = new Date(y, m - 1, d + 1);
+        const pad = n => String(n).padStart(2, '0');
+        const endDate = next.getFullYear() + '-' + pad(next.getMonth() + 1) + '-' + pad(next.getDate());
+        body.start = { date: task.date };
+        body.end = { date: endDate };
+      } else {
+        body.start = { dateTime: task.date + 'T' + task.time + ':00' };
+        body.end = { dateTime: googleEndDateTime(task.date, task.time, task.minutes) };
+      }
+      if (task.gcalUpdated) body.extendedProperties.private.lifeOsLastSynced = task.gcalUpdated;
+      let result;
+      if (task.gcalId) {
+        try {
+          const remote = await googleCalendarApi('/calendars/primary/events/' + encodeURIComponent(task.gcalId));
+          if (task.gcalUpdated && remote.updated && remote.updated !== task.gcalUpdated) {
+            conflicts++;
+            continue;
+          }
+          result = await googleCalendarApi('/calendars/primary/events/' + encodeURIComponent(task.gcalId), { method: 'PATCH', body });
+          updated++;
+        } catch (error) {
+          if (!String(error.message).includes('404')) throw error;
+          result = await googleCalendarApi('/calendars/primary/events', { method: 'POST', body });
+          created++;
+        }
+      } else {
+        result = await googleCalendarApi('/calendars/primary/events', { method: 'POST', body });
+        created++;
+      }
+      task.gcalId = result.id;
+      task.gcalUpdated = result.updated || '';
+    }
+    if (typeof save === 'function') save();
+    const message = 'Синхронизация завершена: создано ' + created + ', обновлено ' + updated +
+      ', конфликтов ' + conflicts + ', пропущено ' + skipped + '.';
+    googleStatus(message, true);
+    if (typeof notify === 'function') notify(message);
+  } catch (error) {
+    googleStatus('Ошибка синхронизации: ' + (error.message || 'неизвестная ошибка'), !!lifeOsGoogleToken);
+    if (typeof notify === 'function') notify('Синхронизация не завершена');
   } finally {
     if (button) button.disabled = false;
   }
