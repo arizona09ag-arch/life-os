@@ -175,8 +175,17 @@ async function syncGoogleCalendar() {
           created++;
         }
       } else {
-        result = await googleCalendarApi('/calendars/primary/events', { method: 'POST', body });
-        created++;
+        // Recover an event created by a previous interrupted run before inserting a new one.
+        const existing = await googleCalendarApi('/calendars/primary/events?maxResults=1&privateExtendedProperty=' +
+          encodeURIComponent('lifeOsTaskId=' + String(task.id)));
+        const match = existing.items?.[0];
+        if (match?.id) {
+          result = await googleCalendarApi('/calendars/primary/events/' + encodeURIComponent(match.id), { method: 'PATCH', body });
+          updated++;
+        } else {
+          result = await googleCalendarApi('/calendars/primary/events', { method: 'POST', body });
+          created++;
+        }
       }
       task.gcalId = result.id;
       task.gcalUpdated = result.updated || '';
