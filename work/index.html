@@ -234,7 +234,7 @@ function normalizeState(raw){
    if(x.deadline===''||validDate(x.deadline))ex.deadline=x.deadline;if(typeof x.done==='boolean')ex.done=x.done;if(own(x,'moves'))ex.moves=int(x.moves,0,999999,0);
    if(Object.keys(ex).length)exceptions[orig]=ex;
   }
-  return {...detailsOf(t),icsId:typeof t.icsId==="string"?t.icsId:undefined,gcalId:typeof t.gcalId==="string"?t.gcalId:undefined,gcalUpdated:typeof t.gcalUpdated==="string"?t.gcalUpdated:undefined,id:t.id,title:clean(t.title,160),client:t.client,date:t.date,time:t.time||'',minutes:int(t.minutes,0,1440,30),deadline:t.deadline||'',done:!!t.done,moves:int(t.moves,0,999999,0),repeat,exceptions};
+  return {...detailsOf(t),icsId:typeof t.icsId==="string"?t.icsId:undefined,gcalId:typeof t.gcalId==="string"?t.gcalId:undefined,gcalUpdated:typeof t.gcalUpdated==="string"?t.gcalUpdated:undefined,gcalPayload:typeof t.gcalPayload==="string"?t.gcalPayload:undefined,id:t.id,title:clean(t.title,160),client:t.client,date:t.date,time:t.time||'',minutes:int(t.minutes,0,1440,30),deadline:t.deadline||'',done:!!t.done,moves:int(t.moves,0,999999,0),repeat,exceptions};
  });
  return {version:3,displayName:clean(raw.displayName,48),compact:raw.compact===true,demo:raw.demo===true,clients,tasks};
 }
