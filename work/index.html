@@ -603,11 +603,13 @@ function parseIcs(text){
   (e[k]??=[]).push([line.slice(i+1),h.match(/;TZID="?([^";]+)/i)?.[1]])
  }
  if(e||events.length>5000)throw Error('Файл неполный или содержит больше 5000 событий');
- const modified=new Set(events.filter(x=>x['RECURRENCE-ID']).map(x=>x.UID?.[0][0]));
+ const overrides=events.filter(x=>x['RECURRENCE-ID']);
+ const reasons={}; let skipped=0; const skip=k=>{skipped++;reasons[k]=(reasons[k]||0)+1};
  const rows=[],unescapeText=s=>s.replace(/\\([nN,;\\])/g,(_,v)=>/[nN]/.test(v)?'\n':v);
  for(const x of events)try{
+  if(x['RECURRENCE-ID'])continue;
   const val=k=>x[k]?.[0][0]||'',icsId=val('UID');
-  icsCheck(icsId&&icsId.length<=512&&!modified.has(icsId)&&val('STATUS')!=='CANCELLED'&&!x.RDATE&&!x.EXRULE&&!x.DURATION);
+  icsCheck(icsId&&icsId.length<=512&&val('STATUS')!=='CANCELLED'&&!x.RDATE&&!x.EXRULE&&!x.DURATION);
   const a=icsDate(x.DTSTART[0]),{date,time}=a;
   let minutes=time?30:0,repeat=null,exceptions={};
   if(x.DTEND){
@@ -622,7 +624,7 @@ function parseIcs(text){
    if(time)icsCheck(x.DTSTART[0][0].slice(0,8)===date.replaceAll('-',''));
    const days=r.BYDAY?r.BYDAY.split(',').map(d=>['MO','TU','WE','TH','FR','SA','SU'].indexOf(d)):[];
    icsCheck(!days.length||unit==='week'&&!days.includes(-1)&&days.includes(weekday(date)));
-   icsCheck(!(unit==='month'&&+date.slice(-2)>28)&&!(unit==='year'&&date.endsWith('-02-29')));
+
    let until='';
    if(r.UNTIL){const u=icsDate([r.UNTIL.replace(/(T\d{4})\d\d(Z?)$/,'$100$2'),x.DTSTART[0][1]]);until=u.time&&u.time<time?add(u.date,-1):u.date}
    repeat=normalizeRepeat({unit,interval,count,days,until,end:r.COUNT?'count':until?'until':'never'},date);
@@ -632,8 +634,16 @@ function parseIcs(text){
   const title=clean(unescapeText(val('SUMMARY')),160);
   icsCheck(title);
   rows.push({icsId,title,date,time,minutes,repeat,exceptions,description:unescapeText(val('DESCRIPTION')),notes:'',links:'',done:false,deadline:'',moves:0})
- }catch{}
- return {rows,skipped:events.length-rows.length}
+ }catch{skip('Неподдерживаемое или отменённое событие')}
+ for(const x of overrides)try{
+  const val=k=>x[k]?.[0][0]||'', parent=rows.find(t=>t.icsId===val('UID')&&t.repeat);
+  icsCheck(parent);const original=icsDate(x['RECURRENCE-ID'][0]).date;
+  if(val('STATUS')==='CANCELLED'){parent.exceptions[original]={deleted:true};continue}
+  const a=icsDate(x.DTSTART[0]);let minutes=parent.minutes;
+  if(x.DTEND){const b=icsDate(x.DTEND[0]);if(a.time){minutes=(b.ms-a.ms)/60000;icsCheck(b.date===a.date&&minutes>=0&&minutes<=1440)}else icsCheck(!b.time&&b.date===add(a.date,1))}
+  const ex={date:a.date,time:a.time,minutes};if(val('SUMMARY'))ex.title=clean(unescapeText(val('SUMMARY')),160);if(x.DESCRIPTION)ex.description=unescapeText(val('DESCRIPTION'));parent.exceptions[original]=ex;
+ }catch{skip('Не удалось перенести изменение серии')}
+ return {rows,skipped,reasons}
 }
 function newIcs(rows,client){
  const ids=new Set(),manualKeys=new Set(),out=[];
@@ -665,9 +675,9 @@ function showIcs(){
  available=[];$('icsList').replaceChildren();$('icsInfo').textContent='';$('icsAll').checked=false;
  $('icsGo').disabled=true;
  if(!calendarFile)return;
- const {rows,skipped}=calendarFile;
+ const {rows,skipped,reasons}=calendarFile;
  available=newIcs(rows,$('icsClient').value);
- $('icsInfo').textContent='Новых — '+available.length+' · Совпадений — '+(rows.length-available.length)+' · Пропущено — '+skipped;
+ $('icsInfo').textContent='Новых — '+available.length+' · Совпадений — '+(rows.length-available.length)+' · Пропущено — '+skipped+(skipped?' ('+Object.entries(reasons||{}).map(([k,v])=>k+': '+v).join('; ')+')':'');
  $('icsList').innerHTML=available.map(t=>'<label style="display:flex;gap:10px;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere"><input style="width:auto" type="checkbox"><span>'+esc(t.title)+'<br><small>'+t.date+' · '+(t.time||'Весь день')+(t.repeat?' · ↻ вся серия':'')+'</small></span></label>').join('');
  $('icsGo').disabled=!available.length
 }
