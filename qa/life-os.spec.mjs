@@ -96,3 +96,16 @@ test('regular week today is independent of selected date',async({page})=>{
  await expect(page.locator('#weekGrid .wkHead.now')).toHaveCount(1);
  await page.evaluate(()=>moveDay(7));await expect(page.locator('#weekGrid .wkHead.now')).toHaveCount(0);
 });
+
+test('ICS moved occurrence retains parent series',async({page})=>{
+ const result=await page.evaluate(()=>{const p=parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-series','DTSTART;VALUE=DATE:20261228','RRULE:FREQ=DAILY;COUNT=3','SUMMARY:QA series','END:VEVENT','BEGIN:VEVENT','UID:qa-series','RECURRENCE-ID;VALUE=DATE:20261229','DTSTART;VALUE=DATE:20270102','SUMMARY:QA moved','END:VEVENT','END:VCALENDAR'].join('\r\n'));return {skipped:p.skipped,rows:p.rows.length,exception:p.rows[0]?.exceptions['2026-12-29']}});expect(result).toEqual({skipped:0,rows:1,exception:{date:'2027-01-02',time:'',minutes:0,title:'QA moved'}});
+});
+test('ICS cancelled occurrence does not cancel series',async({page})=>{
+ const p=await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-series','DTSTART;VALUE=DATE:20261228','RRULE:FREQ=DAILY;COUNT=3','SUMMARY:QA series','END:VEVENT','BEGIN:VEVENT','UID:qa-series','RECURRENCE-ID;VALUE=DATE:20261229','STATUS:CANCELLED','END:VEVENT','END:VCALENDAR'].join('\r\n')));expect(p.rows.length).toBe(1);expect(p.rows[0].exceptions['2026-12-29']).toEqual({deleted:true});expect(p.skipped).toBe(0);
+});
+test('ICS monthly 31st supported',async({page})=>{
+ const p=await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-month','DTSTART;VALUE=DATE:20270131','RRULE:FREQ=MONTHLY;COUNT=3','SUMMARY:QA monthly','END:VEVENT','END:VCALENDAR'].join('\r\n')));expect(p.rows.length).toBe(1);expect(p.skipped).toBe(0);
+});
+test('ICS unsupported recurrence reports reason',async({page})=>{
+ const p=await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-unsupported','DTSTART;VALUE=DATE:20261228','RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1','SUMMARY:QA unsupported','END:VEVENT','END:VCALENDAR'].join('\r\n')));expect(p.skipped).toBe(1);expect(Object.values(p.reasons)).toEqual([1]);
+});
