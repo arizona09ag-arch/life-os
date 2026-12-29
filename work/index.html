@@ -72,7 +72,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <div class="brand"><div class="mark">LIFE<br>OS</div><div><b>LIFE OS</b><button id="profileName" title="Изменить имя" onclick="editName()">WORK</button></div></div>
  <nav class="nav" aria-label="Режим просмотра"><button id="navMonth" onclick="setView('month')">▦ Месяц</button><button id="navWeek" onclick="setView('week')">Неделя</button><button id="navDay"  onclick="setView('day')">◷ День</button><button id="navAll" onclick="setView('all')">☷ Карта дел</button></nav>
  <details id="filterDetails" class="filters-details" open><summary>Календари <span id="filterCount" class="filter-summary muted"></span></summary><div class="cal-controls"><button class="btn small" onclick="toggleAll(true)">Все</button><button class="btn small" onclick="toggleAll(false)">Скрыть</button></div><div id="filters"></div><button class="btn small" onclick="openClient()">＋ Календарь</button></details>
- <div class="tools"><button class="btn small" onclick="openIcs()">↑ Импорт .ics</button><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
+ <div class="tools"><button id="googleCalendarConnect" class="btn small" onclick="connectGoogleCalendar()">Подключить Google Calendar</button><button id="googleCalendarDisconnect" class="btn small" onclick="disconnectGoogleCalendar()" hidden>Отключить Google</button><div id="googleCalendarStatus" class="notice" role="status">Google не подключён.</div><button class="btn small" onclick="openIcs()">↑ Импорт .ics</button><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
  <div class="storage-note" id="storage">Данные хранятся на устройстве.</div>
 </aside>
 <main class="main">
@@ -679,4 +679,4 @@ window.addEventListener('appinstalled',()=>{installPrompt=null;$('install').hidd
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
 if(window.innerWidth<=800)$('filterDetails').open=false;
 render();
-</script></body></html>
+</script><script src="./google-calendar.js"></script></body></html>
