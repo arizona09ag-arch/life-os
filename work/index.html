@@ -625,10 +625,11 @@ function parseIcs(text){
  return {rows,skipped:events.length-rows.length}
 }
 function newIcs(rows,client){
- const ids=new Set(),keys=new Set(),out=[];
+ const ids=new Set(),manualKeys=new Set(),out=[];
  function seen(t){
-  const k=JSON.stringify([t.date,t.time,t.title]),dup=ids.has(t.icsId)||keys.has(k);
-  ids.add(t.icsId);keys.add(k);return dup
+  const k=JSON.stringify([t.date,t.time,t.title]);
+  if(t.icsId){const dup=ids.has(t.icsId)||manualKeys.has(k);ids.add(t.icsId);return dup}
+  manualKeys.add(k);return false
  }
  state.tasks.filter(t=>t.client===client).forEach(seen);
  for(const t of rows)if(!seen(t))out.push(t);
