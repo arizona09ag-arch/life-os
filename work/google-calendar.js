@@ -90,7 +90,9 @@ async function googleCalendarApi(path, options = {}) {
       lifeOsGoogleToken = null;
       lifeOsGoogleTokenExpiresAt = 0;
     }
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
   return body;
 }
@@ -158,6 +160,7 @@ async function syncGoogleCalendar() {
         body.start = { dateTime: task.date + 'T' + task.time + ':00', timeZone: calendarTimeZone };
         body.end = { dateTime: googleEndDateTime(task.date, task.time, task.minutes), timeZone: calendarTimeZone };
       }
+      const payloadSignature = JSON.stringify(body);
       if (task.gcalUpdated) body.extendedProperties.private.lifeOsLastSynced = task.gcalUpdated;
       let result;
       if (task.gcalId) {
@@ -167,10 +170,14 @@ async function syncGoogleCalendar() {
             conflicts++;
             continue;
           }
+          if (task.gcalUpdated && remote.updated === task.gcalUpdated && task.gcalPayload === payloadSignature) {
+            skipped++;
+            continue;
+          }
           result = await googleCalendarApi('/calendars/primary/events/' + encodeURIComponent(task.gcalId), { method: 'PATCH', body });
           updated++;
         } catch (error) {
-          if (!String(error.message).includes('404')) throw error;
+          if (error.status !== 404) throw error;
           result = await googleCalendarApi('/calendars/primary/events', { method: 'POST', body });
           created++;
         }
@@ -189,6 +196,7 @@ async function syncGoogleCalendar() {
       }
       task.gcalId = result.id;
       task.gcalUpdated = result.updated || '';
+      task.gcalPayload = payloadSignature;
     }
     if (typeof save === 'function') save();
     const message = 'Синхронизация завершена: создано ' + created + ', обновлено ' + updated +
