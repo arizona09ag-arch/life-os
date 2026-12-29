@@ -109,3 +109,10 @@ test('ICS monthly 31st supported',async({page})=>{
 test('ICS unsupported recurrence reports reason',async({page})=>{
  const p=await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-unsupported','DTSTART;VALUE=DATE:20261228','RRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1','SUMMARY:QA unsupported','END:VEVENT','END:VCALENDAR'].join('\r\n')));expect(p.skipped).toBe(1);expect(Object.values(p.reasons)).toEqual([1]);
 });
+
+test('recover working calendars after reset',async({page})=>{
+ expect(await page.evaluate(()=>{const before=JSON.stringify(normalizeState(state));const c=window.confirm,b=backup;window.confirm=()=>true;backup=()=>{};try{resetCalendars();recoverReset();return JSON.stringify(normalizeState(state))===before}finally{window.confirm=c;backup=b}})).toBe(true);
+});
+test('ICS description and time survive parsing and normalization',async({page})=>{
+ const result=await page.evaluate(()=>{const p=parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-time','DTSTART:20261229T103000','DTEND:20261229T113000','SUMMARY:QA','DESCRIPTION:QA description','END:VEVENT','END:VCALENDAR'].join('\r\n'));const t=normalizeState({...state,tasks:[{...p.rows[0],id:'qa-time',client:state.clients[0].id}]}).tasks[0];return [t.time,t.minutes,t.description]});expect(result).toEqual(['10:30',60,'QA description']);
+});
