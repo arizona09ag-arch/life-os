@@ -81,3 +81,18 @@ test('offline reload after service worker activation',async({page,context})=>{
 test('1000 tasks occurrence calculation',async({page})=>{
  const result=await page.evaluate(()=>{const tasks=Array.from({length:1000},(_,i)=>({id:'qa-'+i,title:'QA '+i,client:state.clients[0].id,date:'2026-12-01',time:'',minutes:0,deadline:'',done:false,exceptions:{}}));const start=performance.now();const count=occurrencesBetween(tasks,'2026-12-01','2026-12-31').length;return {count,ms:performance.now()-start}});expect(result.count).toBe(1000);expect(result.ms).toBeLessThan(3000);
 });
+
+test('working calendar reset requires second confirmation',async({page})=>{
+ expect(await page.evaluate(()=>{const before=JSON.stringify(state);let calls=0;const c=window.confirm,b=backup;window.confirm=()=>++calls===1;backup=()=>{};try{resetCalendars();return calls===2&&JSON.stringify(state)===before}finally{window.confirm=c;backup=b}})).toBe(true);
+});
+test('working calendar reset preserves recovery snapshot',async({page})=>{
+ expect(await page.evaluate(()=>{const before=JSON.stringify(state);const c=window.confirm,b=backup;window.confirm=()=>true;backup=()=>{};try{resetCalendars();return localStorage.getItem(KEY+'-before-reset')===before&&state.tasks.length===0&&state.clients.length===1}finally{window.confirm=c;backup=b}})).toBe(true);
+});
+test('working reset aborts if backup storage fails',async({page})=>{
+ expect(await page.evaluate(()=>{const before=JSON.stringify(state);const c=window.confirm,s=Storage.prototype.setItem;window.confirm=()=>true;Storage.prototype.setItem=()=>{throw Error('QA quota')};try{resetCalendars();return JSON.stringify(state)===before}finally{window.confirm=c;Storage.prototype.setItem=s}})).toBe(true);
+});
+test('regular week today is independent of selected date',async({page})=>{
+ await page.evaluate(()=>{goToday();setView('week');if(state.compact)switchWeek()});
+ await expect(page.locator('#weekGrid .wkHead.now')).toHaveCount(1);
+ await page.evaluate(()=>moveDay(7));await expect(page.locator('#weekGrid .wkHead.now')).toHaveCount(0);
+});
