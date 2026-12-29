@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <div class="stats"><article class="card hero metric"><h2>Фокус дня</h2><div class="big" id="doneCount"></div><div class="muted" id="focusLabel"></div></article><article class="card metric"><h2>Нагрузка дня</h2><div class="big" id="duration"></div><div class="muted">Запланировано · ориентир 8 часов</div><div class="progress"><i id="progressBar"></i></div></article><article class="card metric"><div class="row spread"><h2>Ближайшие сроки</h2><button class="plain" onclick="setView('all')">Все ↗</button></div><div id="deadlines"></div></article></div>
  <section class="card month-card" id="monthPanel"><div class="card-head"><div class="row"><button class="btn small" aria-label="Предыдущий месяц" onclick="moveMonth(-1)">‹</button><h2 class="month-title" id="monthTitle"></h2><button class="btn small" aria-label="Следующий месяц" onclick="moveMonth(1)">›</button></div><div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><input type="month" id="monthPicker" aria-label="Выбрать месяц" onchange="pickMonth(this.value)"></div></div><div class="cal-grid" id="calendarGrid"></div></section>
  <section class="card agenda" id="agendaPanel"><div class="card-head"><div><h2 id="agendaTitle"></h2><div class="muted" id="agendaSubtitle"></div></div><div class="row"><button class="btn small" aria-label="Предыдущий день" onclick="moveDay(-1)">‹</button><input type="date" id="dayPicker" aria-label="Выбрать день" onchange="selectDay(this.value)"><button class="btn small" aria-label="Следующий день" onclick="moveDay(1)">›</button><button class="btn small primary" onclick="openTask()">＋ Дело</button></div></div><div class="list-controls"><input type="search" id="search" placeholder="Задачи, клиенты, заметки и ссылки" oninput="renderAgenda()"><select id="status" aria-label="Статус" onchange="renderAgenda()"><option value="all">Все задачи</option><option value="open">Не выполнены</option><option value="done">Выполнены</option></select></div><div id="agendaList"></div></section>
- <footer class="footer"><span>LIFE OS Work / 0.3</span><span>Google Calendar и синхронизация пока не подключены.</span></footer>
+ <footer class="footer"><span>LIFE OS Work / 0.4</span><span>Google Calendar и синхронизация пока не подключены.</span></footer>
 </main></div>
 <dialog id="taskDialog" class="dialog"><form id="taskForm"><div class="dialog-head"><h2 id="taskHeading">Новая задача</h2><button type="button" class="close" aria-label="Закрыть" onclick="$('taskDialog').close()">×</button></div><div id="scopeNote" class="notice" hidden></div>
  <label class="field">Название<input id="taskTitle" maxlength="160" placeholder="Например, согласовать макет" required></label>
@@ -50,8 +50,9 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <label class="field">Ссылки<textarea id="links" rows="2" placeholder="https://… или www.… по одной на строку"></textarea></label></details>
 
  <label class="field">Календарь<select id="taskClient" required></select></label>
- <div class="two"><label class="field">Дата<input type="date" id="taskDate" min="1900-01-01" max="2100-12-31" required onchange="refreshRepeatHint()"></label><label class="field">Начало<input type="time" id="taskTime"></label></div>
- <div class="two"><label class="field">Длительность, мин<input type="number" id="taskMinutes" min="0" max="1440" step="1" required></label><label class="field">Крайний срок<input type="date" id="taskDeadline" min="1900-01-01" max="2100-12-31"></label></div>
+ <div class="two"><label class="field">Дата<input type="date" id="taskDate" min="1900-01-01" max="2100-12-31" required onchange="refreshRepeatHint()"></label><label class="field">Крайний срок<input type="date" id="taskDeadline" min="1900-01-01" max="2100-12-31"></label></div>
+ <label class="row" style="cursor:pointer;font-weight:650;min-height:36px"><input class="check" type="checkbox" id="allDay" checked onchange="syncTime()"> Весь день</label>
+ <div class="two" id="timeRow" hidden><label class="field">Начало<input type="time" id="taskTime" disabled></label><label class="field">Длительность, мин<input type="number" id="taskMinutes" min="0" max="1440" step="1" required disabled></label></div>
  <div id="repeatControl"><label class="field">Повтор<select id="repeatPreset" onchange="repeatChanged()"><option value="none">Не повторять</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option><option value="weekdays">По будням</option><option value="custom">Настроить повтор</option></select></label>
  <div class="repeat-panel" id="repeatPanel" hidden><div class="two" id="repeatIntervalRow"><label class="field">Каждые<input id="repeatInterval" type="number" min="1" max="365" value="1" onchange="refreshRepeatHint()"></label><label class="field">Период<select id="repeatUnit" onchange="refreshRepeatHint()"><option value="day">Дни</option><option value="week">Недели</option><option value="month">Месяцы</option><option value="year">Годы</option></select></label></div><div id="weekdaysRow"><label class="field">Дни недели</label><div class="weekdays" id="weekdays"></div></div><label class="field">Окончание<select id="repeatEnd" onchange="refreshRepeatHint()"><option value="never">Без окончания</option><option value="until">До даты включительно</option><option value="count">После числа повторений</option></select></label><label class="field" id="untilRow">Последняя дата<input type="date" id="repeatUntil" min="1900-01-01" max="2100-12-31"></label><label class="field" id="countRow">Количество событий<input type="number" id="repeatCount" min="1" max="9999" value="10"></label><div class="muted" id="repeatHint"></div></div></div>
  <p class="muted" id="taskFeedback" role="status"></p><div class="dialog-actions"><button type="button" class="danger" id="taskDelete" onclick="deleteTask()">Удалить</button><button type="button" class="btn" onclick="$('taskDialog').close()">Отмена</button><button type="submit" class="btn primary">Сохранить</button></div>
@@ -87,7 +88,7 @@ function readTask(id,orig){
  const o=makeOccurrence(getTask(id),orig);if(!o)return;
  const reader=$('reader');
  $('readTitle').textContent=o.title;
- $('readMeta').textContent=[getClient(o.client).name,longDate(o.date),o.time,o.minutes+' мин',o.deadline?'Срок '+longDate(o.deadline):'',o.repeat?'↻ Повтор':''].filter(Boolean).join(' · ');
+ $('readMeta').textContent=[getClient(o.client).name,longDate(o.date),isDay(o)?'Весь день':o.time,isDay(o)?'':o.minutes+' мин',o.deadline?'Срок '+longDate(o.deadline):'',o.repeat?'↻ Повтор':''].filter(Boolean).join(' · ');
  $('readBody').replaceChildren();$('copyStatus').textContent='';$('copyFallback').hidden=true;$('copyFallback').value='';
  fields.forEach((k,i)=>{
   if(!o[k])return;
@@ -231,7 +232,7 @@ function renderMonth(){
  $('calendarGrid').innerHTML=weekdays.map(x=>'<div class="week-label">'+x+'</div>').join('')+days.map(d=>{
   let xs=map.get(d)||[],out=d.slice(0,7)!==month.slice(0,7),show=xs.slice(0,3);
   return '<div class="daycell '+(out?'out ':'')+(d===day?'selected ':'')+(d===today?'today':'')+'" onclick="selectDay(\''+d+'\', window.innerWidth<=800)" title="'+esc(longDate(d))+'"><div class="daytop"><button class="daynum" aria-label="'+esc(longDate(d))+'">'+Number(d.slice(-2))+'</button><button class="day-add" aria-label="Добавить задачу" onclick="event.stopPropagation();openTask(\''+d+'\')">＋</button></div>'+
-  show.map(o=>'<div class="cal-event '+(o.done?'done':'')+'" style="--c:'+getClient(o.client).color+'" onclick="event.stopPropagation()"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><button title="'+esc((o.time||'Без времени')+' '+o.title)+'" onclick="readTask(\''+o.id+'\',\''+o.original+'\')">'+marks(o)+esc((o.time?o.time+' ':'')+o.title)+'</button></div>').join('')+
+  show.map(o=>'<div class="cal-event '+(o.done?'done':'')+'" style="--c:'+getClient(o.client).color+'" onclick="event.stopPropagation()"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><button title="'+esc((isDay(o)?'Весь день':o.time||'Без времени')+' '+o.title)+'" onclick="readTask(\''+o.id+'\',\''+o.original+'\')">'+marks(o)+esc((o.time?o.time+' ':'')+o.title)+'</button></div>').join('')+
   '<div class="mobile-dots">'+xs.slice(0,3).map(o=>'<i style="--c:'+getClient(o.client).color+';opacity:'+(o.done?'.45':'1')+'"></i>').join('')+'</div>'+
   (xs.length>3?'<button class="cal-more" onclick="event.stopPropagation();selectDay(\''+d+'\',true)">+'+(xs.length-3)+' ещё</button>':'')+'</div>';
  }).join('');
@@ -251,7 +252,7 @@ function renderAgenda(){
  let xs=agendaRows().filter(o=>visible(o)&&(status==='all'||(status==='done')===o.done)&&(([o.title,o.description,o.notes,o.links,getClient(o.client).name].join(' ')).toLowerCase().includes(q)));
  $('agendaList').innerHTML=xs.map(o=>{
   let c=getClient(o.client),group=view==='all'&&last!==o.date?'<div class="event-date">'+esc(longDate(o.date))+'</div>':'';last=o.date;
-  return group+'<div class="event-row '+(o.done?'done':'')+'"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><div class="event-time">'+esc(o.time||'—')+'</div><span class="dot" style="background:'+c.color+'"></span><button class="event-info" onclick="readTask(\''+o.id+'\',\''+o.original+'\')"><b>'+marks(o)+esc(o.title)+'</b><span class="muted">'+esc(c.name)+' · '+o.minutes+' мин'+(o.repeat?' · ↻ Повтор':'')+(o.deadline?' · срок '+esc(shortDate(o.deadline)):'')+'</span>'+(o.moves>=3?'<div class="warn">Переносов: '+o.moves+' · пересмотри актуальность</div>':'')+'</button><button class="btn small" onclick="editTask(\''+o.id+'\',\''+o.original+'\')">Изменить</button></div>';
+  return group+'<div class="event-row '+(o.done?'done':'')+'"><input class="check" type="checkbox" '+(o.done?'checked':'')+' aria-label="Отметить '+esc(o.title)+'" onchange="toggleDone(\''+o.id+'\',\''+o.original+'\')"><div class="event-time">'+esc(isDay(o)?'Весь день':o.time||'—')+'</div><span class="dot" style="background:'+c.color+'"></span><button class="event-info" onclick="readTask(\''+o.id+'\',\''+o.original+'\')"><b>'+marks(o)+esc(o.title)+'</b><span class="muted">'+esc(c.name)+(isDay(o)?'':' · '+o.minutes+' мин')+(o.repeat?' · ↻ Повтор':'')+(o.deadline?' · срок '+esc(shortDate(o.deadline)):'')+'</span>'+(o.moves>=3?'<div class="warn">Переносов: '+o.moves+' · пересмотри актуальность</div>':'')+'</button><button class="btn small" onclick="editTask(\''+o.id+'\',\''+o.original+'\')">Изменить</button></div>';
  }).join('')||'<div class="empty">Нет подходящих задач. Добавь дело или измени фильтры.</div>';
 }
 function renderStats(){
@@ -300,24 +301,36 @@ function getRepeatForm(date){
  if(end==='count'&&(!Number.isInteger(count)||count<1||count>9999))throw Error('Количество повторов от 1 до 9999.');
  return normalizeRepeat({unit,interval,days,end,until,count},date)
 }
-function openTask(date=day){editing=null;showTaskForm({title:'',client:state.clients.find(c=>c.visible)?.id||state.clients[0].id,date:validDate(date)?date:day,time:'09:00',minutes:30,deadline:'',repeat:null},null)}
+function isDay(o){return !o.time&&o.minutes===0}
+function syncTime(){
+ const on=$('allDay').checked;
+ $('timeRow').hidden=on;
+ $('taskTime').disabled=$('taskMinutes').disabled=on;
+ $('taskTime').required=!on&&!$('taskTime').dataset.legacy;
+}
+function openTask(date=day){editing=null;showTaskForm({title:'',client:state.clients.find(c=>c.visible)?.id||state.clients[0].id,date:validDate(date)?date:day,time:'',minutes:0,deadline:'',repeat:null},null)}
 function editTask(id,orig){let t=getTask(id);if(!t)return;if(t.repeat){pendingScope={id,orig};$('scopeDialog').showModal()}else{editing={id,orig,scope:'single'};showTaskForm(t,editing)}}
 function chooseScope(scope){let t=getTask(pendingScope?.id);if(!t)return;let orig=pendingScope.orig;editing={id:t.id,orig,scope};$('scopeDialog').close();showTaskForm(scope==='series'?t:makeOccurrence(t,orig),editing)}
 function showTaskForm(t,mode){
  if(!t)return;
  $('taskHeading').textContent=mode?'Редактировать задачу':'Новая задача';$('scopeNote').hidden=!mode||mode.scope==='single';$('scopeNote').textContent=mode?.scope==='one'?'Изменится только это событие. Остальные повторы сохранятся.':'Изменения применятся ко всей серии.';
- $('taskTitle').value=t.title;for(const k of fields)$(k).value=t[k]||'';$('extras').open=!!(t.notes||t.links);renderClientOptions('taskClient',t.client);$('taskDate').value=t.date;$('taskTime').value=t.time||'';$('taskMinutes').value=t.minutes;$('taskDeadline').value=t.deadline||'';
+ $('taskTitle').value=t.title;for(const k of fields)$(k).value=t[k]||'';$('extras').open=!!(t.notes||t.links);renderClientOptions('taskClient',t.client);$('taskDate').value=t.date;$('allDay').checked=isDay(t);$('taskTime').dataset.legacy=!t.time&&t.minutes?'yes':'';
+ $('taskTime').value=isDay(t)?'09:00':t.time;$('taskMinutes').value=isDay(t)?30:t.minutes;syncTime();$('taskDeadline').value=t.deadline||'';
  $('repeatControl').hidden=mode?.scope==='one';setRepeatForm(mode?.scope==='one'?null:t.repeat,t.date);$('taskDelete').hidden=!mode;$('taskFeedback').textContent='';$('taskDialog').showModal();$('taskTitle').focus()
 }
 $('taskForm').onsubmit=e=>{
  e.preventDefault();$('taskFeedback').textContent='';
  try{
-  let title=clean($('taskTitle').value,160),client=$('taskClient').value,date=$('taskDate').value,time=$('taskTime').value,minutes=Number($('taskMinutes').value),deadline=$('taskDeadline').value;
+  let title=clean($('taskTitle').value,160),client=$('taskClient').value,date=$('taskDate').value,time=$('allDay').checked?'':$('taskTime').value,minutes=$('allDay').checked?0:Number($('taskMinutes').value),deadline=$('taskDeadline').value;
   if(!title||!getClient(client)||!validDate(date)||!validTime(time)||!Number.isInteger(minutes)||minutes<0||minutes>1440||(deadline&&!validDate(deadline)))throw Error('Проверь поля задачи.');
   let patch={...Object.fromEntries(fields.map(k=>[k,$(k).value.trim()])),title,client,date,time,minutes,deadline},t=editing?getTask(editing.id):null;
   if(editing?.scope==='one'){
    let old=makeOccurrence(t,editing.orig),ex={...(t.exceptions[editing.orig]||{})};
    for(let [k,v] of Object.entries(patch)){if(v!==old[k]){if(fields.includes(k)&&v===t[k])delete ex[k];else ex[k]=v}}
+   if(time!==old.time||minutes!==old.minutes){
+    if(time===t.time&&minutes===t.minutes){delete ex.time;delete ex.minutes}
+    else Object.assign(ex,{time,minutes})
+   }
    if(date!==old.date)ex.moves=(old.moves||0)+1;
    t.exceptions[editing.orig]=ex;
   }else{
@@ -327,6 +340,11 @@ $('taskForm').onsubmit=e=>{
     let ruleChanged=t.date!==date||JSON.stringify(t.repeat)!==JSON.stringify(repeat);
     if(ruleChanged&&t.repeat&&Object.keys(t.exceptions).length&&!confirm('Изменится структура серии. Отметки и индивидуальные изменения прежних повторов будут сброшены. Продолжить?'))return;
     if(!ruleChanged&&t.repeat){
+     if(time!==t.time||minutes!==t.minutes){
+      for(const x of Object.values(t.exceptions))if(own(x,'time')||own(x,'minutes')){
+       x.time??=t.time;x.minutes??=t.minutes;
+      }
+     }
      const changed=fields.filter(k=>patch[k]!==t[k]);
      const overrides=Object.values(t.exceptions).filter(x=>changed.some(k=>own(x,k)));
      if(overrides.length&&confirm('Заменить индивидуальные версии изменённых текстовых полей во всей серии? Отмена сохранит индивидуальные тексты.'))for(const x of overrides)for(const k of changed)delete x[k];
@@ -343,10 +361,10 @@ function backup(){download('life-os-work-'+today+'.json',JSON.stringify(state,nu
 async function restoreFile(input){let f=input.files?.[0];if(!f)return;try{let x=normalizeState(JSON.parse(await f.text()));if(confirm('Заменить текущие данные резервной копией?')){state=x;update();notify('Данные восстановлены')}}catch(e){alert('Не удалось прочитать резервную копию. '+(e.message||''))}finally{input.value=''}}
 function reportData(){let m=$('reportMonth').value+'-01',id=$('reportClient').value;if(!validDate(m))m=month;let xs=occurrencesBetween(state.tasks,m,monthEnd(m)).filter(o=>!id||o.client===id),name=id?getClient(id)?.name||'Календарь':'Все календари';return {m,id,xs,name}}
 function openReport(){renderClientOptions('reportClient','',true);$('reportMonth').value=month.slice(0,7);renderReport();$('reportDialog').showModal()}
-function reportTable(xs){return '<table><thead><tr><th>Дата / время</th><th>Задача</th><th>Календарь</th><th>План</th><th>Статус</th></tr></thead><tbody>'+xs.map(o=>'<tr><td>'+esc(shortDate(o.date))+' '+esc(o.time||'')+'</td><td>'+esc(o.title)+'</td><td>'+esc(getClient(o.client).name)+'</td><td>'+o.minutes+' мин</td><td>'+(o.done?'Готово':'В плане')+'</td></tr>').join('')+'</tbody></table>'}
+function reportTable(xs){return '<table><thead><tr><th>Дата / время</th><th>Задача</th><th>Календарь</th><th>План</th><th>Статус</th></tr></thead><tbody>'+xs.map(o=>'<tr><td>'+esc(shortDate(o.date))+' '+esc(isDay(o)?'Весь день':o.time||'')+'</td><td>'+esc(o.title)+'</td><td>'+esc(getClient(o.client).name)+'</td><td>'+(isDay(o)?'—':o.minutes+' мин')+'</td><td>'+(o.done?'Готово':'В плане')+'</td></tr>').join('')+'</tbody></table>'}
 function renderReport(){let {xs}=reportData(),done=xs.filter(o=>o.done).length;$('reportStats').textContent=xs.length+' задач · '+done+' выполнено · '+minutesLabel(xs.reduce((n,x)=>n+x.minutes,0));$('reportPreview').innerHTML=xs.length?reportTable(xs):'<div class="empty">В выбранном месяце нет задач.</div>'}
 function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
-function exportCSV(){let {m,xs}=reportData(),rows=[['Дата','Время','Задача','Календарь','Минуты','Крайний срок','Статус'],...xs.map(o=>[o.date,o.time,o.title,getClient(o.client).name,o.minutes,o.deadline,o.done?'Готово':'В плане'])];download('life-os-work-report-'+m.slice(0,7)+'.csv','\uFEFF'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');notify('Отчёт сформирован')}
+function exportCSV(){let {m,xs}=reportData(),rows=[['Дата','Время','Задача','Календарь','Минуты','Крайний срок','Статус'],...xs.map(o=>[o.date,isDay(o)?'Весь день':o.time,o.title,getClient(o.client).name,isDay(o)?'':o.minutes,o.deadline,o.done?'Готово':'В плане'])];download('life-os-work-report-'+m.slice(0,7)+'.csv','\uFEFF'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');notify('Отчёт сформирован')}
 function printReport(){
  let {m,xs,name}=reportData(),days=monthDays(m),map=new Map();for(let o of xs){if(!map.has(o.date))map.set(o.date,[]);map.get(o.date).push(o)}
  let rows=[];for(let i=0;i<days.length;i+=7)rows.push('<tr>'+days.slice(i,i+7).map(d=>'<td class="pcell '+(d.slice(0,7)!==m.slice(0,7)?'out':'')+'"><b>'+Number(d.slice(-2))+'</b>'+((map.get(d)||[]).map(o=>'<div class="print-entry '+(o.done?'done':'')+'" style="--c:'+getClient(o.client).color+'">'+(o.done?'✓ ':'' )+esc((o.time?o.time+' ':'')+o.title)+'</div>').join(''))+'</td>').join('')+'</tr>');
