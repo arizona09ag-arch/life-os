@@ -6,6 +6,8 @@ const LIFE_OS_GOOGLE_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 let lifeOsGoogleToken = null;
 let lifeOsGoogleTokenExpiresAt = 0;
 let lifeOsGoogleTokenClient = null;
+let lifeOsGooglePendingResolve = null;
+let lifeOsGooglePendingReject = null;
 let lifeOsGoogleScriptPromise = null;
 
 function googleStatus(message, connected = false) {
@@ -37,24 +39,35 @@ function loadGoogleIdentityServices() {
 
 function googleTokenRequest(prompt) {
   return new Promise((resolve, reject) => {
+    lifeOsGooglePendingResolve = resolve;
+    lifeOsGooglePendingReject = reject;
     if (!lifeOsGoogleTokenClient) {
       lifeOsGoogleTokenClient = google.accounts.oauth2.initTokenClient({
         client_id: LIFE_OS_GOOGLE_CLIENT_ID,
         scope: LIFE_OS_GOOGLE_SCOPE,
         callback: response => {
+          const done = lifeOsGooglePendingResolve;
+          const fail = lifeOsGooglePendingReject;
+          lifeOsGooglePendingResolve = null;
+          lifeOsGooglePendingReject = null;
           if (response.error) {
-            reject(new Error(response.error_description || response.error));
+            fail?.(new Error(response.error_description || response.error));
             return;
           }
           if (!response.access_token) {
-            reject(new Error('Google не вернул токен доступа.'));
+            fail?.(new Error('Google не вернул токен доступа.'));
             return;
           }
           lifeOsGoogleToken = response.access_token;
           lifeOsGoogleTokenExpiresAt = Date.now() + Math.max(0, Number(response.expires_in || 3600) - 60) * 1000;
-          resolve(response.access_token);
+          done?.(response.access_token);
         },
-        error_callback: error => reject(new Error(error?.message || 'Окно авторизации Google было закрыто или заблокировано.'))
+        error_callback: error => {
+          const fail = lifeOsGooglePendingReject;
+          lifeOsGooglePendingResolve = null;
+          lifeOsGooglePendingReject = null;
+          fail?.(new Error(error?.message || 'Окно авторизации Google было закрыто или заблокировано.'));
+        }
       });
     }
     lifeOsGoogleTokenClient.requestAccessToken({ prompt: prompt || '' });
