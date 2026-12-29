@@ -72,7 +72,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
  <div class="brand"><div class="mark">LIFE<br>OS</div><div><b>LIFE OS</b><button id="profileName" title="Изменить имя" onclick="editName()">WORK</button></div></div>
  <nav class="nav" aria-label="Режим просмотра"><button id="navMonth" onclick="setView('month')">▦ Месяц</button><button id="navWeek" onclick="setView('week')">Неделя</button><button id="navDay"  onclick="setView('day')">◷ День</button><button id="navAll" onclick="setView('all')">☷ Карта дел</button></nav>
  <details id="filterDetails" class="filters-details" open><summary>Календари <span id="filterCount" class="filter-summary muted"></span></summary><div class="cal-controls"><button class="btn small" onclick="toggleAll(true)">Все</button><button class="btn small" onclick="toggleAll(false)">Скрыть</button></div><div id="filters"></div><button class="btn small" onclick="openClient()">＋ Календарь</button></details>
- <div class="tools"><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
+ <div class="tools"><button class="btn small" onclick="openIcs()">↑ Импорт .ics</button><button class="btn small" onclick="openReport()">↓ Отчёт по клиенту</button><button class="btn small" onclick="backup()">↓ Копия данных</button><button class="btn small" onclick="$('restore').click()">↑ Восстановить</button><button id="install" class="btn small primary" hidden>Установить LIFE OS Work</button><input id="restore" type="file" accept=".json,application/json" hidden onchange="restoreFile(this)"></div>
  <div class="storage-note" id="storage">Данные хранятся на устройстве.</div>
 </aside>
 <main class="main">
@@ -86,7 +86,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <div class="row"><button class="btn small" onclick="goToday()">Сегодня</button><button class="btn small" id="density" onclick="switchWeek()">Компактно</button><button class="btn small" id="weekSave" onclick="previewWeek()">Экспорт недели · ICS</button></div></div>
 <p class="muted" id="weekCount"></p><div id="columns" hidden></div><div id="regular"><div id="weekGrid"></div><div id="weekMobile"></div></div></section>
 <section class="card agenda"  id="agendaPanel"><div class="card-head"><div><h2 id="agendaTitle"></h2><div class="muted" id="agendaSubtitle"></div></div><div class="row"><button class="btn small" aria-label="Предыдущий день" onclick="moveDay(-1)">‹</button><input type="date" id="dayPicker" aria-label="Выбрать день" onchange="selectDay(this.value)"><button class="btn small" aria-label="Следующий день" onclick="moveDay(1)">›</button><button class="btn small primary" onclick="openTask()">＋ Дело</button></div></div><div class="list-controls"><input type="search" id="search" placeholder="Задачи, клиенты, заметки и ссылки" oninput="renderAgenda()"><select id="status" aria-label="Статус" onchange="renderAgenda()"><option value="all">Все задачи</option><option value="open">Не выполнены</option><option value="done">Выполнены</option></select></div><div id="agendaList"></div></section>
- <footer class="footer"><span>LIFE OS Work / 0.6</span><span>Автосинхронизация с Google пока не подключена.</span></footer>
+ <footer class="footer"><span>LIFE OS Work / 0.7</span><span>Автосинхронизация с Google пока не подключена.</span></footer>
 </main></div>
 <dialog class="dialog" id="weekExport" aria-labelledby="weekLabel"><form method="dialog">
 <div class="dialog-head"><h2 id="weekLabel">Экспорт недели</h2><button class="close" aria-label="Закрыть">×</button></div>
@@ -95,6 +95,20 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 <label class="row"><input class="check" type="checkbox" id="shareNames">Включить названия задач</label>
 <p class="notice">На компьютере откройте настройки Google Календаря → Импорт и экспорт. Выберите файл и проверьте календарь назначения. Это разовая копия. Повторный импорт может создать дубли.</p>
 <div class="dialog-actions"><button class="btn">Отмена</button><button class="btn primary" type="button" onclick="saveWeek()">Скачать .ics</button></div></form></dialog>
+<dialog class="dialog" id="icsDlg" aria-labelledby="icsTitle" onclose="readNo++;calendarFile=null;available=[];$('icsList').replaceChildren();$('icsFile').value=''">
+<button style="float:right;font-size:22px" aria-label="Закрыть" onclick="$('icsDlg').close()">×</button>
+<h2 id="icsTitle">Импорт из календаря</h2>
+<p>Сначала сохрани копию данных. Файл читается на устройстве. Импорт разовый, без синхронизации.</p>
+<label class="field">Куда добавить<select id="icsClient" onchange="showIcs()"></select></label>
+<label class="field">Файл .ics до 5 МБ<input type="file" id="icsFile" accept=".ics,text/calendar" onchange="readIcs(this.files[0])"></label>
+<p class="muted">Время по устройству. Повторы идут по местному времени. Многодневные события, сложные серии и отмены пропускаются. Совпадения по ID или названию с датой и временем в этом календаре не обновляются.</p>
+<label><input style="width:auto" type="checkbox" id="icsDesc"> Перенести описания</label>
+<p><label><input style="width:auto" type="checkbox" id="icsAll" onchange="for(const c of $('icsList').querySelectorAll('input'))c.checked=this.checked"> Выбрать все новые</label></p>
+<div id="icsList" style="max-height:34vh;overflow:auto" onchange="$('icsAll').checked=!this.querySelector('input:not(:checked)')"></div>
+<p role="status" id="icsInfo"></p>
+<button class="btn primary" id="icsGo" onclick="importIcs()">Добавить выбранные</button>
+<button class="btn" onclick="$('icsDlg').close()">Отмена</button>
+</dialog>
 <dialog class="dialog" id="profile" aria-labelledby="profileTitle"><form id="profileForm"><h2 id="profileTitle">Имя в планере</h2><label class="field">Как к тебе обращаться?<input id="displayName" maxlength="48" placeholder="Например, Катя"></label><p class="muted">Имя видно на этом устройстве и сохраняется в резервной копии. Оставь поле пустым, чтобы вернуть WORK. Это не пароль.</p><div class="dialog-actions"><button type="button" class="btn" onclick="$('profile').close()">Отмена</button><button class="btn primary">Сохранить</button></div></form></dialog>
 <dialog id="taskDialog"  class="dialog"><form id="taskForm"><div class="dialog-head"><h2 id="taskHeading">Новая задача</h2><button type="button" class="close" aria-label="Закрыть" onclick="$('taskDialog').close()">×</button></div><div id="scopeNote" class="notice" hidden></div>
  <label class="field">Название<input id="taskTitle" maxlength="160" placeholder="Например, согласовать макет" required></label>
@@ -220,7 +234,7 @@ function normalizeState(raw){
    if(x.deadline===''||validDate(x.deadline))ex.deadline=x.deadline;if(typeof x.done==='boolean')ex.done=x.done;if(own(x,'moves'))ex.moves=int(x.moves,0,999999,0);
    if(Object.keys(ex).length)exceptions[orig]=ex;
   }
-  return {...detailsOf(t),id:t.id,title:clean(t.title,160),client:t.client,date:t.date,time:t.time||'',minutes:int(t.minutes,0,1440,30),deadline:t.deadline||'',done:!!t.done,moves:int(t.moves,0,999999,0),repeat,exceptions};
+  return {...detailsOf(t),icsId:typeof t.icsId==="string"?t.icsId:undefined,id:t.id,title:clean(t.title,160),client:t.client,date:t.date,time:t.time||'',minutes:int(t.minutes,0,1440,30),deadline:t.deadline||'',done:!!t.done,moves:int(t.moves,0,999999,0),repeat,exceptions};
  });
  return {version:3,displayName:clean(raw.displayName,48),compact:raw.compact===true,demo:raw.demo===true,clients,tasks};
 }
@@ -543,6 +557,120 @@ function printReport(){
  $('printSheet').innerHTML='<h1>LIFE OS Work — '+esc(name)+'</h1><p>'+esc(monthName(m))+' · '+xs.length+' задач · '+minutesLabel(xs.reduce((n,x)=>n+x.minutes,0))+'</p><table><thead><tr>'+weekdays.map(w=>'<th>'+w+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table><div class="print-list"><h2>Список задач</h2>'+reportTable(xs)+'</div>';
  // Close the dialog before printing to avoid modal overlays in mobile browsers.
  $('reportDialog').close();window.print()
+}
+function icsCheck(ok){if(!ok)throw Error('Неподдерживаемое событие')}
+function icsDate([s,z]){
+ const m=/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)00(Z)?)?$/.exec(s);
+ icsCheck(m);
+ let date=m[1]+'-'+m[2]+'-'+m[3],time=m[4]?m[4]+':'+m[5]:'';
+ icsCheck(validDate(date)&&validTime(time));
+ if(!time)return {date,time};
+ const wall=date+'T'+time+':00';
+ let ms=Date.parse(wall+(m[6]||z?'Z':''));
+ if(z&&!m[6]){
+  const f=new Intl.DateTimeFormat('sv-SE',{timeZone:z,dateStyle:'short',timeStyle:'medium',hourCycle:'h23'});
+  const read=()=>f.format(ms).replace(' ','T');
+  for(let i=0;i<2;i++)ms+=Date.parse(wall+'Z')-Date.parse(read()+'Z');
+  icsCheck(read()===wall);
+ }
+ const d=new Date(ms);
+ icsCheck(validDate(fmt(d)));
+ return {date:fmt(d),time:d.toTimeString().slice(0,5),ms}
+}
+function parseIcs(text){
+ const lines=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').trim().split('\n');
+ if(lines[0]!=='BEGIN:VCALENDAR'||lines.at(-1)!=='END:VCALENDAR'||lines.includes('METHOD:CANCEL'))throw Error('Выбери распакованный календарь .ics');
+ let events=[],e,depth=0;
+ for(const line of lines){
+  if(line==='BEGIN:VEVENT'){e=Object.create(null);depth=0;continue}
+  if(!e)continue;
+  if(line==='END:VEVENT'){events.push(e);e=null;continue}
+  if(line.startsWith('BEGIN:'))depth++;
+  if(line.startsWith('END:')){depth--;continue}
+  const i=line.indexOf(':');if(depth||i<1)continue;
+  const h=line.slice(0,i),k=h.split(';')[0].toUpperCase();
+  (e[k]??=[]).push([line.slice(i+1),h.match(/;TZID="?([^";]+)/i)?.[1]])
+ }
+ if(e||events.length>5000)throw Error('Файл неполный или содержит больше 5000 событий');
+ const modified=new Set(events.filter(x=>x['RECURRENCE-ID']).map(x=>x.UID?.[0][0]));
+ const rows=[],unescapeText=s=>s.replace(/\\([nN,;\\])/g,(_,v)=>/[nN]/.test(v)?'\n':v);
+ for(const x of events)try{
+  const val=k=>x[k]?.[0][0]||'',icsId=val('UID');
+  icsCheck(icsId&&icsId.length<=512&&!modified.has(icsId)&&val('STATUS')!=='CANCELLED'&&!x.RDATE&&!x.EXRULE&&!x.DURATION);
+  const a=icsDate(x.DTSTART[0]),{date,time}=a;
+  let minutes=time?30:0,repeat=null,exceptions={};
+  if(x.DTEND){
+   const b=icsDate(x.DTEND[0]);
+   if(time){minutes=(b.ms-a.ms)/60000;icsCheck(b.date===date&&minutes>=0&&minutes<=1440)}
+   else icsCheck(!b.time&&b.date===add(date,1))
+  }
+  if(x.RRULE){
+   const r=Object.fromEntries(val('RRULE').split(';').map(v=>v.split('=')));
+   const unit=({DAILY:'day',WEEKLY:'week',MONTHLY:'month',YEARLY:'year'})[r.FREQ],interval=Number(r.INTERVAL||1),count=Number(r.COUNT||1);
+   icsCheck(x.RRULE.length===1&&Object.keys(r).every(k=>['FREQ','INTERVAL','COUNT','UNTIL','BYDAY','WKST'].includes(k))&&(!r.WKST||r.WKST==='MO')&&!(r.COUNT&&r.UNTIL)&&Number.isInteger(interval)&&interval>=1&&interval<=365&&Number.isInteger(count)&&count>=1&&count<=9999);
+   if(time)icsCheck(x.DTSTART[0][0].slice(0,8)===date.replaceAll('-',''));
+   const days=r.BYDAY?r.BYDAY.split(',').map(d=>['MO','TU','WE','TH','FR','SA','SU'].indexOf(d)):[];
+   icsCheck(!days.length||unit==='week'&&!days.includes(-1)&&days.includes(weekday(date)));
+   icsCheck(!(unit==='month'&&+date.slice(-2)>28)&&!(unit==='year'&&date.endsWith('-02-29')));
+   let until='';
+   if(r.UNTIL){const u=icsDate([r.UNTIL.replace(/(T\d{4})\d\d(Z?)$/,'$100$2'),x.DTSTART[0][1]]);until=u.time&&u.time<time?add(u.date,-1):u.date}
+   repeat=normalizeRepeat({unit,interval,count,days,until,end:r.COUNT?'count':until?'until':'never'},date);
+   icsCheck(repeat);
+   for(const [list,z] of x.EXDATE||[])for(const v of list.split(','))exceptions[icsDate([v,z||x.DTSTART[0][1]]).date]={deleted:true}
+  }
+  const title=clean(unescapeText(val('SUMMARY')),160);
+  icsCheck(title);
+  rows.push({icsId,title,date,time,minutes,repeat,exceptions,description:unescapeText(val('DESCRIPTION')),notes:'',links:'',done:false,deadline:'',moves:0})
+ }catch{}
+ return {rows,skipped:events.length-rows.length}
+}
+function newIcs(rows,client){
+ const ids=new Set(),keys=new Set(),out=[];
+ function seen(t){
+  const k=JSON.stringify([t.date,t.time,t.title]),dup=ids.has(t.icsId)||keys.has(k);
+  ids.add(t.icsId);keys.add(k);return dup
+ }
+ state.tasks.filter(t=>t.client===client).forEach(seen);
+ for(const t of rows)if(!seen(t))out.push(t);
+ return out
+}
+let calendarFile=null,available=[],readNo=0;
+function openIcs(){
+ readNo++;calendarFile=null;
+ renderClientOptions('icsClient',state.clients[0].id);
+ $('icsFile').value='';$('icsDesc').checked=false;showIcs();$('icsDlg').showModal()
+}
+async function readIcs(file){
+ const n=++readNo;calendarFile=null;showIcs();
+ if(!file)return;
+ try{
+  if(file.size>5000000)throw Error('Максимальный размер файла 5 МБ');
+  const data=await file.text();if(n!==readNo)return;
+  calendarFile=parseIcs(data);showIcs()
+ }catch(err){$('icsInfo').textContent=err.message}
+}
+function showIcs(){
+ available=[];$('icsList').replaceChildren();$('icsInfo').textContent='';$('icsAll').checked=false;
+ $('icsGo').disabled=true;
+ if(!calendarFile)return;
+ const {rows,skipped}=calendarFile;
+ available=newIcs(rows,$('icsClient').value);
+ $('icsInfo').textContent='Новых — '+available.length+' · Совпадений — '+(rows.length-available.length)+' · Пропущено — '+skipped;
+ $('icsList').innerHTML=available.map(t=>'<label style="display:flex;gap:10px;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere"><input style="width:auto" type="checkbox"><span>'+esc(t.title)+'<br><small>'+t.date+' · '+(t.time||'Весь день')+(t.repeat?' · ↻ вся серия':'')+'</small></span></label>').join('');
+ $('icsGo').disabled=!available.length
+}
+function importIcs(){
+ const client=$('icsClient').value,items=available.filter((t,i)=>$('icsList').children[i].firstElementChild.checked);
+ if(!items.length)return $('icsInfo').textContent='Отметь события для переноса';
+ try{
+  const old=localStorage.getItem(KEY);
+  if(old&&JSON.stringify(normalizeState(JSON.parse(old)))!==JSON.stringify(normalizeState(state)))return $('icsInfo').textContent='Данные изменились. Обнови страницу и повтори импорт.';
+  const tasks=newIcs(items,client).map(t=>({...t,id:uid(),client,description:$('icsDesc').checked?t.description:''}));
+  const next={...state,demo:false,tasks:state.tasks.concat(tasks)};
+  normalizeState(next);
+  localStorage.setItem(KEY,JSON.stringify(next));state=next
+ }catch{return $('icsInfo').textContent='Не удалось сохранить. Проверь свободное место и доступ к хранилищу.'}
+ $('icsDlg').close();render();notify('Добавлено событий и серий — '+items.length)
 }
 let installPrompt;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false});
