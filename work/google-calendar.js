@@ -137,7 +137,9 @@ async function syncGoogleCalendar() {
       throw new Error('Не удалось получить задачи LIFE OS.');
     }
     const tasks = state.tasks.filter(t => !t.repeat);
-    let created = 0, updated = 0, skipped = 0, conflicts = 0;
+    let created = 0, updated = 0, skipped = state.tasks.length - tasks.length, conflicts = 0;
+    const calendar = await googleCalendarApi('/calendars/primary');
+    const calendarTimeZone = calendar.timeZone || 'UTC';
     for (const task of tasks) {
       if (!task || !task.title || !task.date) { skipped++; continue; }
       const body = {
@@ -153,8 +155,8 @@ async function syncGoogleCalendar() {
         body.start = { date: task.date };
         body.end = { date: endDate };
       } else {
-        body.start = { dateTime: task.date + 'T' + task.time + ':00' };
-        body.end = { dateTime: googleEndDateTime(task.date, task.time, task.minutes) };
+        body.start = { dateTime: task.date + 'T' + task.time + ':00', timeZone: calendarTimeZone };
+        body.end = { dateTime: googleEndDateTime(task.date, task.time, task.minutes), timeZone: calendarTimeZone };
       }
       if (task.gcalUpdated) body.extendedProperties.private.lifeOsLastSynced = task.gcalUpdated;
       let result;
