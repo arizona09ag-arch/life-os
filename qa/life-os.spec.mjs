@@ -47,3 +47,37 @@ test('storage survives reload',async({page})=>{await page.evaluate(()=>{state.di
 test('leap year date validation',async({page})=>{expect(await page.evaluate(()=>[validDate('2028-02-29'),validDate('2027-02-29')])).toEqual([true,false])});
 test('ICS cancelled event excluded',async({page})=>{expect(await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-cancel','DTSTART;VALUE=DATE:20261229','SUMMARY:QA','STATUS:CANCELLED','END:VEVENT','END:VCALENDAR'].join('\r\n')).rows.length)).toBe(0)});
 test('task text is escaped',async({page})=>{expect(await page.evaluate(()=>esc('<img src=x onerror=alert(1)>').includes('<img'))).toBe(false)});
+
+test('calendar deletion protects populated calendars',async({page})=>{
+ const result=await page.evaluate(()=>{const c=state.clients[0];state.clients.push({id:'qa-empty',name:'QA',color:'#123456',visible:true});state.tasks.push({id:'qa-protect',client:c.id,title:'QA',date:'2026-12-29',exceptions:{}});clientEditing=c.id;const old=window.alert;window.alert=()=>{};try{deleteClient();return state.clients.some(x=>x.id===c.id)&&state.tasks.some(x=>x.id==='qa-protect')}finally{window.alert=old}});expect(result).toBe(true);
+});
+test('bulk reset cancellation preserves all data',async({page})=>{
+ expect(await page.evaluate(()=>{const before=JSON.stringify(state);const old=window.confirm;window.confirm=()=>false;try{clearDemo();return JSON.stringify(state)===before}finally{window.confirm=old}})).toBe(true);
+});
+test('bulk reset confirmed leaves valid empty calendar',async({page})=>{
+ expect(await page.evaluate(()=>{const old=window.confirm;window.confirm=()=>true;try{clearDemo();return state.clients.length===1&&state.tasks.length===0&&normalizeState(state).tasks.length===0}finally{window.confirm=old}})).toBe(true);
+});
+test('monthly 31st skips short months',async({page})=>{
+ expect(await page.evaluate(()=>originalDates({date:'2027-01-31',repeat:{unit:'month',interval:1,end:'count',count:3}},'2027-06-30'))).toEqual(['2027-01-31','2027-03-31','2027-05-31']);
+});
+test('weekly multiple weekdays and end date',async({page})=>{
+ expect(await page.evaluate(()=>originalDates({date:'2026-12-28',repeat:{unit:'week',interval:2,days:[0,2],end:'until',until:'2027-01-13'}},'2027-02-01'))).toEqual(['2026-12-28','2026-12-30','2027-01-11','2027-01-13']);
+});
+test('yearly leap day',async({page})=>{
+ expect(await page.evaluate(()=>originalDates({date:'2028-02-29',repeat:{unit:'year',interval:1,end:'count',count:2}},'2033-01-01'))).toEqual(['2028-02-29','2032-02-29']);
+});
+test('backup rejects duplicate calendar identifiers',async({page})=>{
+ expect(await page.evaluate(()=>{try{normalizeState({...state,clients:[state.clients[0],state.clients[0]]});return false}catch{return true}})).toBe(true);
+});
+test('storage quota failure visibly reported',async({page})=>{
+ expect(await page.evaluate(()=>{const old=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('QA','QuotaExceededError')};try{save();return !storageOK&&$('storage').textContent.includes('недоступно')}finally{Storage.prototype.setItem=old}})).toBe(true);
+});
+test('offline reload after service worker activation',async({page,context})=>{
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready});await page.reload();
+ await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await page.evaluate(()=>{state.displayName='QA offline';update()});
+ await context.setOffline(true);try{await page.reload();await expect(page.locator('#calendarGrid')).toBeVisible();expect(await page.evaluate(()=>state.displayName)).toBe('QA offline')}finally{await context.setOffline(false)}
+});
+test('1000 tasks occurrence calculation',async({page})=>{
+ const result=await page.evaluate(()=>{const tasks=Array.from({length:1000},(_,i)=>({id:'qa-'+i,title:'QA '+i,client:state.clients[0].id,date:'2026-12-01',time:'',minutes:0,deadline:'',done:false,exceptions:{}}));const start=performance.now();const count=occurrencesBetween(tasks,'2026-12-01','2026-12-31').length;return {count,ms:performance.now()-start}});expect(result.count).toBe(1000);expect(result.ms).toBeLessThan(3000);
+});
