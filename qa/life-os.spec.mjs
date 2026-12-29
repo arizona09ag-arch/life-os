@@ -33,3 +33,17 @@ test('mobile viewport',async({page})=>{
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
 });
 test('personal startup',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'/');expect(errors).toEqual([]);});
+
+test('distinct ICS events with identical title and date must survive',async({page})=>{
+ const n=await page.evaluate(()=>newIcs([{icsId:'qa-a',title:'QA same',date:'2026-12-29',time:''},{icsId:'qa-b',title:'QA same',date:'2026-12-29',time:''}],state.clients[0].id).length);
+ expect(n).toBe(2);
+});
+test('moved recurrence enters target date',async({page})=>{
+ const n=await page.evaluate(()=>{const t={id:'qa',title:'QA',client:state.clients[0].id,date:'2026-12-01',time:'',minutes:0,deadline:'',repeat:{unit:'day',interval:1,end:'count',count:2,days:[]},exceptions:{'2026-12-02':{date:'2026-12-10'}}};return occurrencesBetween([t],'2026-12-10','2026-12-10').length});expect(n).toBe(1);
+});
+test('invalid backup rejected',async({page})=>{expect(await page.evaluate(()=>{try{normalizeState({clients:[],tasks:[]});return false}catch{return true}})).toBe(true)});
+test('calendar filtering',async({page})=>{await page.evaluate(()=>toggleAll(false));await expect(page.locator('.cal-event')).toHaveCount(0);await page.evaluate(()=>toggleAll(true));});
+test('storage survives reload',async({page})=>{await page.evaluate(()=>{state.displayName='QA synthetic';update()});await page.reload();expect(await page.evaluate(()=>state.displayName)).toBe('QA synthetic')});
+test('leap year date validation',async({page})=>{expect(await page.evaluate(()=>[validDate('2028-02-29'),validDate('2027-02-29')])).toEqual([true,false])});
+test('ICS cancelled event excluded',async({page})=>{expect(await page.evaluate(()=>parseIcs(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:qa-cancel','DTSTART;VALUE=DATE:20261229','SUMMARY:QA','STATUS:CANCELLED','END:VEVENT','END:VCALENDAR'].join('\r\n')).rows.length)).toBe(0)});
+test('task text is escaped',async({page})=>{expect(await page.evaluate(()=>esc('<img src=x onerror=alert(1)>').includes('<img'))).toBe(false)});
